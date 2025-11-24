@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Wealth MVP Kenya - Frontend (Minimal)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family: Arial, sans-serif; padding:20px; max-width:900px; margin:auto}
+    input, textarea { width:100%; padding:8px; margin:6px 0 }
+    button { padding:10px 14px; }
+    pre { background:#f4f4f4; padding:10px }
+  </style>
+</head>
+<body>
+  <h1>Wealth MVP Kenya - Minimal Frontend</h1>
+  <p>Use the sample payslip CSV and run scenarios.</p>
+
+  <h2>Import Payslip (CSV)</h2>
+  <textarea id="csv" rows="6">Gross Pay,Net Pay,PAYE,NSSF,NHIF,SACCO,Loan Deduction,Allowances
+150000,110000,20000,1080,500,5000,8000,10000</textarea>
+  <button onclick="importPayslip()">Parse Payslip</button>
+  <pre id="payslipResult"></pre>
+
+  <h2>Run Simulation</h2>
+  <select id="scenario">
+    <option value="car_loan_vs_save">Car Loan vs T-bill</option>
+    <option value="mortgage_vs_tbill">Mortgage vs T-bill</option>
+    <option value="10m_apartment_vs_invest">10M Apartment vs Invest</option>
+  </select>
+  <div id="params">
+    <label>Car price (KES) <input id="car_price" type="number" value="2500000"></label>
+    <label>Loan months <input id="loan_term" type="number" value="60"></label>
+  </div>
+  <button onclick="runSim()">Run Simulation</button>
+  <pre id="simResult"></pre>
+
+  <h2>Recommendations</h2>
+  <button onclick="getRecs()">Load Recommendations</button>
+  <pre id="recs"></pre>
+
+<script>
+async function importPayslip(){
+  const content = document.getElementById('csv').value;
+  const res = await fetch('/api/v1/import/payslip', {
+    method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({format:'csv', content})
+  });
+  const data = await res.json();
+  document.getElementById('payslipResult').textContent = JSON.stringify(data, null, 2);
+}
+
+async function runSim(){
+  const scenario = document.getElementById('scenario').value;
+  const params = { car_price: Number(document.getElementById('car_price').value), loan_term_months: Number(document.getElementById('loan_term').value) };
+  const res = await fetch('/api/v1/simulate', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({scenario, params})
+  });
+  const data = await res.json();
+  document.getElementById('simResult').textContent = JSON.stringify(data, null, 2);
+}
+
+async function getRecs(){
+  const res = await fetch('/api/v1/recommendations');
+  const data = await res.json();
+  document.getElementById('recs').textContent = JSON.stringify(data, null, 2);
+}
+</script>
+</body>
+</html>

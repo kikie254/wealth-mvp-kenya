@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pydantic
+alembic
+pytest
+python-multipart
+jinja2
+reportlab

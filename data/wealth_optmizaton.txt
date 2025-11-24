@@ -1,0 +1,161 @@
+{
+  "repo_structure": {
+    "backend": {
+      "app": {
+        "__init__.py": "",
+        "main.py": "FastAPI app factory",
+        "core": {
+          "config.py": "Settings, env vars",
+          "security.py": "JWT auth"
+        },
+        "db": {
+          "session.py": "DB session",
+          "base.py": "Base model"
+        },
+        "models": {
+          "user.py": "User ORM",
+          "payslip.py": "Payslip ORM",
+          "snapshot.py": "Assets/Liabilities ORM"
+        },
+        "schemas": {
+          "user.py": "Pydantic models",
+          "payslip.py": "",
+          "snapshot.py": "",
+          "simulation.py": ""
+        },
+        "api": {
+          "v1": {
+            "endpoints": {
+              "payslip.py": "POST /import/payslip",
+              "snapshot.py": "POST /financial-snapshot",
+              "simulate.py": "POST /simulate",
+              "recommendations.py": "GET /recommendations",
+              "metrics.py": "GET /metrics"
+            }
+          }
+        },
+        "services": {
+          "payslip_parser.py": "CSV/PDF text parser",
+          "loan_engine.py": "Amortization logic",
+          "investment_engine.py": "T-bill vs rent vs car",
+          "opportunity_cost.py": "10M loan vs T-bill calc",
+          "simulation_engine.py": "Orchestrates engines",
+          "report_generator.py": "PDF/HTML reports"
+        },
+        "tests": {
+          "test_loan_engine.py": "Unit tests",
+          "test_investment_engine.py": ""
+        }
+      },
+      "alembic": { "...": "Migrations" },
+      "requirements.txt": "fastapi, sqlalchemy, python-jose, passlib, pdfkit, etc.",
+      "Dockerfile": "Python 3.11"
+    },
+    "frontend": {
+      "src": {
+        "components": {
+          "Dashboard.tsx": "",
+          "PayslipUpload.tsx": "",
+          "SnapshotForm.tsx": "",
+          "Simulator.tsx": "",
+          "Recommendations.tsx": "",
+          "ReportDownload.tsx": ""
+        },
+        "services": {
+          "api.ts": "Axios instance + auth"
+        },
+        "App.tsx": "Routes",
+        "main.tsx": "React entry"
+      },
+      "public": { "favicon.ico": "" },
+      "Dockerfile": "Vite + React",
+      "vite.config.ts": ""
+    },
+    "docker-compose.yml": "services: backend, db, frontend",
+    "scripts": {
+      "seed_demo_personas.py": "Create 5 Kenyan demo users"
+    },
+    "README.md": "How to run",
+    "MVP-README.md": "Scope, limitations",
+    "ASSUMPTIONS.md": "e.g., T-bill rate = 13%, car loan = 18%, etc.",
+    "DEMO.md": "Walkthrough with personas"
+  },
+  "backend_code_samples": {
+    "loan_engine.py": "```python\nfrom typing import List, Dict\n\ndef calculate_amortization(gross_loan: float, annual_rate: float, months: int) -> List[Dict]:\n    monthly_rate = annual_rate / 12 / 100\n    monthly_payment = gross_loan * (monthly_rate * (1 + monthly_rate)**months) / ((1 + monthly_rate)**months - 1)\n    balance = gross_loan\n    schedule = []\n    for month in range(1, months + 1):\n        interest = balance * monthly_rate\n        principal = monthly_payment - interest\n        balance -= principal\n        schedule.append({\n            \"month\": month,\n            \"payment\": round(monthly_payment, 2),\n            \"principal\": round(principal, 2),\n            \"interest\": round(interest, 2),\n            \"balance\": round(balance, 2)\n        })\n    return schedule\n```",
+    "investment_engine.py": "```python\nfrom datetime import datetime, timedelta\n\ndef compare_investment_vs_rent(\n    property_price: float,\n    annual_rental_income: float,\n    tbill_rate: float = 13.0,\n    years: int = 5\n) -> dict:\n    # Rental yield\n    total_rent = annual_rental_income * years\n    rental_yield_pct = (annual_rental_income / property_price) * 100\n\n    # T-bill compounding (simple annual compounding for MVP)\n    tbill_value = property_price\n    for _ in range(years):\n        tbill_value *= (1 + tbill_rate / 100)\n    tbill_gain = tbill_value - property_price\n\n    return {\n        \"rental\": {\n            \"total_income\": round(total_rent, 2),\n            \"annual_yield_pct\": round(rental_yield_pct, 2)\n        },\n        \"tbill\": {\n            \"final_value\": round(tbill_value, 2),\n            \"total_gain\": round(tbill_gain, 2),\n            \"annual_rate\": tbill_rate\n        },\n        \"recommendation\": \"T-bill\" if tbill_gain > total_rent else \"Rental\"\n    }\n```",
+    "opportunity_cost.py": "```python\nimport math\n\ndef opportunity_cost_loan_vs_tbill(\n    loan_amount: float,\n    loan_rate: float,  # e.g., car loan at 18%\n    tbill_rate: float = 13.0,\n    months: int = 60\n) -> dict:\n    # Cost of loan: total interest paid\n    loan_schedule = calculate_amortization(loan_amount, loan_rate, months)\n    total_loan_interest = sum(month[\"interest\"] for month in loan_schedule)\n\n    # Gain from T-bill if money invested instead\n    years = months / 12\n    tbill_final = loan_amount * ((1 + tbill_rate / 100) ** years)\n    tbill_gain = tbill_final - loan_amount\n\n    net_opportunity_cost = total_loan_interest - tbill_gain\n\n    return {\n        \"loan_interest_paid\": round(total_loan_interest, 2),\n        \"tbill_gain\": round(tbill_gain, 2),\n        \"net_opportunity_cost\": round(net_opportunity_cost, 2),\n        \"better_option\": \"Invest in T-bills\" if net_opportunity_cost > 0 else \"Take the loan\"\n    }\n```",
+    "simulation_engine.py": "```python\nfrom app.services.loan_engine import calculate_amortization\nfrom app.services.investment_engine import compare_investment_vs_rent\nfrom app.services.opportunity_cost import opportunity_cost_loan_vs_tbill\n\ndef run_simulation(scenario: str, params: dict):\n    if scenario == \"car_loan_vs_save\":\n        return opportunity_cost_loan_vs_tbill(\n            loan_amount=params[\"car_price\"],\n            loan_rate=18.0,\n            tbill_rate=13.0,\n            months=params.get(\"loan_term_months\", 60)\n        )\n    elif scenario == \"mortgage_vs_tbill\":\n        return compare_investment_vs_rent(\n            property_price=params[\"property_price\"],\n            annual_rental_income=params[\"annual_rent\"],\n            tbill_rate=13.0,\n            years=params.get(\"years\", 5)\n        )\n    elif scenario == \"10m_apartment_vs_invest\":\n        return opportunity_cost_loan_vs_tbill(\n            loan_amount=10_000_000,\n            loan_rate=15.0,  # typical Kenyan mortgage\n            tbill_rate=13.0,\n            months=120\n        )\n    else:\n        raise ValueError(\"Unknown scenario\")\n```",
+    "payslip_parser.py": "```python\nimport csv\nfrom io import StringIO\n\ndef parse_payslip_csv(content: str) -> dict:\n    f = StringIO(content)\n    reader = csv.DictReader(f)\n    row = next(reader)\n    # Map common Kenyan payslip columns\n    mapping = {\n        \"Gross Pay\": float(row.get(\"Gross Pay\", 0)),\n        \"Net Pay\": float(row.get(\"Net Pay\", 0)),\n        \"PAYE\": float(row.get(\"PAYE\", 0)),\n        \"NSSF\": float(row.get(\"NSSF\", 0)),\n        \"NHIF\": float(row.get(\"NHIF\", 0)),\n        \"SACCO\": float(row.get(\"SACCO\", 0)),\n        \"Loan Deduction\": float(row.get(\"Loan Deduction\", 0)),\n        \"Allowances\": float(row.get(\"Allowances\", 0))\n    }\n    return mapping\n\n# For PDF: assume text extraction already done; use regex or rules\n```"
+  },
+  "frontend_code_samples": {
+    "Simulator.tsx": "```tsx\nimport { useState } from 'react';\nimport api from '../services/api';\n\nexport default function Simulator() {\n  const [scenario, setScenario] = useState('car_loan_vs_save');\n  const [params, setParams] = useState({ car_price: 2500000, loan_term_months: 60 });\n  const [result, setResult] = useState<any>(null);\n\n  const runSimulation = async () => {\n    const res = await api.post('/api/v1/simulate', { scenario, params });\n    setResult(res.data);\n  };\n\n  return (\n    <div className=\"p-4\">\n      <h2 className=\"text-xl font-bold mb-4\">Kenya Wealth Simulator</h2>\n      <select value={scenario} onChange={e => setScenario(e.target.value)} className=\"mb-4 p-2 border\">\n        <option value=\"car_loan_vs_save\">Car Loan (18%) vs T-bill (13%)</option>\n        <option value=\"mortgage_vs_tbill\">Mortgage vs Treasury Bills</option>\n        <option value=\"10m_apartment_vs_invest\">10M Apartment Loan vs T-bill</option>\n      </select>\n      {scenario === 'car_loan_vs_save' && (\n        <div>\n          <input type=\"number\" placeholder=\"Car price (KES)\" value={params.car_price} \n            onChange={e => setParams({...params, car_price: +e.target.value})} className=\"p-2 border mr-2\" />\n          <input type=\"number\" placeholder=\"Loan term (months)\" value={params.loan_term_months}\n            onChange={e => setParams({...params, loan_term_months: +e.target.value})} className=\"p-2 border\" />\n        </div>\n      )}\n      <button onClick={runSimulation} className=\"mt-4 bg-blue-500 text-white p-2 rounded\">Simulate</button>\n      {result && <pre className=\"mt-4 bg-gray-100 p-4 rounded\">{JSON.stringify(result, null, 2)}</pre>}\n    </div>\n  );\n}\n```",
+    "Recommendations.tsx": "```tsx\nimport { useQuery } from 'react-query';\nimport api from '../services/api';\n\nexport default function Recommendations() {\n  const { data } = useQuery('recommendations', () => api.get('/api/v1/recommendations').then(r => r.data));\n\n  return (\n    <div className=\"p-4\">\n      <h2 className=\"text-xl font-bold mb-4\">Your Kenya-Specific Recommendations</h2>\n      {data?.map((rec: any, i: number) => (\n        <div key={i} className=\"border-b py-2\">\n          <h3 className=\"font-semibold\">{rec.action}</h3>\n          <p>Impact: KES {rec.impact.toLocaleString()} | Confidence: {rec.confidence}% | Timeline: {rec.timeline}</p>\n        </div>\n      ))}\n    </div>\n  );\n}\n```"
+  },
+  "commands": [
+    "git clone <repo-url>",
+    "cd wealth-mvp-kenya",
+    "cp .env.example .env  # fill with JWT_SECRET, DB_URL, etc.",
+    "docker-compose up --build",
+    "docker-compose exec backend python scripts/seed_demo_personas.py",
+    "# Frontend on http://localhost:3000, Backend on http://localhost:8000"
+  ],
+  "sample_api_calls": [
+    {
+      "method": "POST",
+      "url": "/api/v1/import/payslip",
+      "headers": { "Authorization": "Bearer <JWT>" },
+      "body": { "format": "csv", "content": "Gross Pay,Net Pay,PAYE,NSSF,NHIF,SACCO,Loan Deduction,Allowances\\n150000,110000,20000,1080,500,5000,8000,10000" }
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/simulate",
+      "headers": { "Authorization": "Bearer <JWT>" },
+      "body": { "scenario": "car_loan_vs_save", "params": { "car_price": 2500000, "loan_term_months": 60 } }
+    },
+    {
+      "method": "GET",
+      "url": "/api/v1/recommendations",
+      "headers": { "Authorization": "Bearer <JWT>" }
+    }
+  ],
+  "demo_personas": [
+    {
+      "name": "County Clerk Caroline",
+      "description": "Nairobi County employee with KES 95,000 gross salary, 3 loans (SACCO, mobile lender, bank), SACCO deduction KES 7,000, net pay KES 62,000. Struggling with cashflow despite stable job.",
+      "payslip": { "gross": 95000, "net": 62000, "sacco": 7000, "loan_deduction": 12000 },
+      "snapshot": { "assets": 200000, "liabilities": 850000, "monthly_expenses": 58000 }
+    },
+    {
+      "name": "Dr. Kamau",
+      "description": "28-year-old doctor earning KES 180,000/month, wants to borrow KES 5M to open private clinic. Simulate loan cost vs investing in T-bills.",
+      "payslip": { "gross": 180000, "net": 130000, "sacco": 0, "loan_deduction": 0 },
+      "snapshot": { "assets": 500000, "liabilities": 0, "monthly_expenses": 90000 }
+    },
+    {
+      "name": "Subaru Samuel",
+      "description": "IT worker buying Subaru Forester on 18% loan over 5 years (KES 2.5M). Compare cost vs saving and investing at 13% T-bill rate.",
+      "payslip": { "gross": 160000, "net": 115000, "sacco": 5000, "loan_deduction": 0 },
+      "snapshot": { "assets": 400000, "liabilities": 0, "monthly_expenses": 100000 }
+    },
+    {
+      "name": "Apartment Angela",
+      "description": "Considering 10M apartment mortgage vs investing same amount in T-bills. Wants to know opportunity cost over 10 years.",
+      "payslip": { "gross": 220000, "net": 160000, "sacco": 10000, "loan_deduction": 0 },
+      "snapshot": { "assets": 3000000, "liabilities": 0, "monthly_expenses": 120000 }
+    },
+    {
+      "name": "SACCO Max",
+      "description": "Bank officer with KES 140,000 salary, SACCO deductions at KES 18,000/month, plus car loan KES 12,000. Net cashflow under KES 30,000 despite high income.",
+      "payslip": { "gross": 140000, "net": 95000, "sacco": 18000, "loan_deduction": 12000 },
+      "snapshot": { "assets": 900000, "liabilities": 1200000, "monthly_expenses": 70000 }
+    }
+  ],
+  "next_steps": [
+    "Integrate with Kenyan SMS/email for reminders (e.g., T-bill maturity alerts)",
+    "Add M-Pesa transaction parsing for real cashflow visibility",
+    "Partner with Kenyan SACCOs/banks for live rate feeds",
+    "Add Swahili language support",
+    "Implement regulatory compliance (CBK guidelines)",
+    "Add group financial planning for chamas"
+  ]
+}
